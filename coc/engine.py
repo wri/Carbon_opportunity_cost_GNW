@@ -5,18 +5,26 @@ The model, per crop and per grid cell:
 
     dC   = (native plant + native soil) - (agricultural plant + agricultural soil)     [tC/ha]
     COCh = (44/12) x dC / A                                                             [tCO2e/ha/yr]
-    COCt = COCh / yield                                                                 [tCO2e/t]
+    COCt = COCh x physical area / production                                            [tCO2e/t]
 
 with A = 30 years. COCh x crop area gives the cell's total (tCO2e/yr), summed over crops for the map.
+COCt divides by the yield per hectare of LAND (production / physical area), not per harvested hectare:
+harvested area counts every harvest, so dividing by it would charge each harvest a full hectare and
+overstate the factor by the cropping intensity (rice 1.55x, wheat 1.16x).
 
-On drained agricultural organic (peat) soil the soil stock difference is REPLACED by the annual drainage
-flux, while the plant term is kept. For a cell whose share of cropped area on drained peat is f:
+On drained agricultural organic (peat) soil the soil stock difference is DROPPED from COC, while the plant
+term is kept, and the soil is priced instead by the annual drainage flux, reported apart as peat emission.
+For a cell whose share of cropped area on drained peat is f:
 
-    COCh = (1 - f) x (44/12) x dC / A   +   f x ((44/12) x (native plant - ag plant) / A + EF)
+    COC           = (1 - f) x (44/12) x dC / A   +   f x (44/12) x (native plant - ag plant) / A
+    peat emission = f x EF
 
-The flux EF is already annual and already CO2 equivalent (tCO2e/ha/yr), so it is neither divided by A
-nor converted by 44/12. Dropping the soil pair on the peat share, rather than adding the flux on top, is
-what prevents counting peat carbon twice: the measured soil layer already contains it.
+COC is the stock change: carbon the land no longer holds, spread over A years. Peat emission is the
+drainage flux, an emission that recurs every year the soil stays drained. The two are reported apart and
+never added: they are different kinds of quantity, and not every accounting framework counts both. EF is
+already annual and already CO2 equivalent (tCO2e/ha/yr), so it is neither divided by A nor converted by
+44/12. Dropping the soil pair on the peat share, rather than costing the whole cell's soil and adding the
+flux, is what prevents counting peat carbon twice: the measured soil layer already contains it.
 
 f is the drained agricultural organic-soil area (GFW) as a share of the cell's CROP area, capped at 1,
 not of its whole area. GFW's layer is already restricted to cropland and plantations, so dividing by cell
@@ -30,10 +38,11 @@ Inputs, all from harmonized/ (see pipeline/):
                  value (col F / Table A-8) for the rest, and wherever Cornell is nodata  steps 03-04
   ag soil        OpenLandMap 0-100 cm SOC stock, 2015-2020                           step 05
   crop area      MapSPAM 2020 V2r2 physical area, all technologies                    step 01
-  yield          MapSPAM harvested-area-weighted yield (production / harvested area)   step 01
+  production     MapSPAM yield x harvested area                                       step 01
   peat           WRI/GFW drained agricultural organic soil + CO2/N2O factor           step 08
 
-Writes results/: per_ha/, per_tonne/, total/ (one GeoTIFF per crop), total_coc_tco2_yr.tif, qc/ and run.json.
+Writes results/: per_ha/, per_tonne/, total/ (COC, one GeoTIFF per crop), total_coc_tco2_yr.tif,
+peat_emission/ (the same three folders and an all-crop total, for peat emission), qc/ and run.json.
 """
 from __future__ import annotations
 
@@ -50,7 +59,7 @@ from coc.constants import (ANNUALIZATION_YEARS, CO2_PER_C, IPCC_RUBBER_AGB_TC_HA
                            YIELD_KG_TO_T)
 from coc.grid import TH, TW, cell_area_ha, rd, save
 
-METHOD = "v7.3"      # the method version, as named in the development work and docs/method.md
+METHOD = "v7.4"      # the method version, as named in the development work and docs/method.md
 
 # Which layer feeds which part of the model: written into results/run.json, so a result names its inputs.
 INPUTS = {
@@ -161,7 +170,10 @@ def ag_soil_pool():
 
 
 def peat_blend(concordance):
-    """(fn(coc_mineral, coc_plant_only) -> blended per-ha COC, f): the organic-soil carve-out.
+    """(fn(coc_mineral, coc_plant_only) -> blended per-ha cost, f, EF): the organic-soil carve-out.
+
+    The blend is stock change + drainage flux in one number. It is not reported (see peat_split, which
+    gives the two parts); run() uses it only to check that the parts add back up to it.
 
     f is GFW's drained agricultural organic-soil area as a share of the cell's crop area, capped at 1.
     Cells with no crop area get f = 0. A cell whose soil layers are NaN stays NaN even where f > 0,
@@ -186,7 +198,22 @@ def peat_blend(concordance):
         return np.where(frac > 0,
                         (1.0 - frac) * coc_mineral + frac * (coc_plant_only + ef),
                         coc_mineral).astype("float32")
-    return fn, frac
+    return fn, frac, ef
+
+
+def peat_split(coc_mineral, coc_plant_only, frac, ef):
+    """(COC, peat emission) per hectare of the crop, tCO2e/ha/yr.
+
+        COC           = (1 - f) x coc_mineral + f x coc_plant_only     stock change, scales with 1/A
+        peat emission = f x EF                                          annual drainage flux, independent of A
+
+    The plant term of the peat hectares is in COC, not in peat emission: forgone biomass is a stock
+    change wherever it happens. Peat emission is NaN wherever COC is, so the two share one footprint.
+    """
+    stock = np.where(frac > 0, (1.0 - frac) * coc_mineral + frac * coc_plant_only,
+                     coc_mineral).astype("float32")
+    flux = np.where(np.isfinite(stock), frac * ef, np.nan).astype("float32")
+    return stock, flux
 
 
 # --------------------------------------------------------------------------------------------------
@@ -196,16 +223,18 @@ def run(out=None, verbose=True):
     out = Path(out or paths.RESULTS)
     A = ANNUALIZATION_YEARS
     FACTOR = CO2_PER_C / A                                   # tC -> tCO2e, spread over A years
-    for sub in ("per_ha", "total", "per_tonne", "qc"):
+    for sub in ("per_ha", "total", "per_tonne", "qc", "peat_emission/per_ha", "peat_emission/total",
+                "peat_emission/per_tonne"):
         (out / sub).mkdir(parents=True, exist_ok=True)
 
     conc = load_concordance()
     np_fn, ns_fn, ap_fn, as_fn = native_plant_pool(), native_soil_pool(), ag_plant_pool(), ag_soil_pool()
-    peat_fn, peat_frac = peat_blend(conc)
+    peat_fn, peat_frac, peat_ef = peat_blend(conc)
 
     total = np.zeros((TH, TW), "float64")
+    total_flux = np.zeros((TH, TW), "float64")
     valid = np.zeros((TH, TW), bool)
-    glob_coc = glob_prod = 0.0
+    glob_coc = glob_prod = glob_flux = worst_split = 0.0
     rows = []
     for r in conc:
         sc = r["spam_code"]
@@ -214,10 +243,16 @@ def run(out=None, verbose=True):
 
         npl, nso, apl, aso = np_fn(r), ns_fn(r), ap_fn(r), as_fn(r)      # tC/ha
         dC = npl + nso - (apl + aso)                                     # tC/ha
-        coc_h = FACTOR * dC                                              # tCO2e/ha/yr
-        coc_h = peat_fn(coc_h, FACTOR * (npl - apl))                     # organic-soil carve-out
+        coc_min, coc_plant = FACTOR * dC, FACTOR * (npl - apl)           # tCO2e/ha/yr
+        # organic-soil carve-out: COC is the stock change, peat emission the drainage flux, held to
+        # add up to the blended cost
+        coc_h, emis_h = peat_split(coc_min, coc_plant, peat_frac, peat_ef)
+        worst_split = max(worst_split, float(np.nanmax(np.abs(coc_h + emis_h - peat_fn(coc_min, coc_plant)))))
         coc_total = coc_h * area                                         # tCO2e/yr in the cell
-        coc_t = np.where((Y > 0) & np.isfinite(coc_h), coc_h / Y, np.nan).astype("float32")
+        # per tonne: the cell's annual cost over its annual production, i.e. per ha / yield per ha of LAND
+        t_ok = np.isfinite(coc_h) & np.isfinite(area) & (area > 0) & np.isfinite(prod) & (prod > 0)
+        per_t = lambda x: np.where(t_ok, x * area / np.where(t_ok, prod, 1.0), np.nan).astype("float32")
+        coc_t = per_t(coc_h)
 
         save(coc_h, out / "per_ha" / f"{sc}_coc_perha_tco2_yr.tif")
         save(coc_total, out / "total" / f"{sc}_coc_total_tco2_yr.tif")
@@ -231,6 +266,15 @@ def run(out=None, verbose=True):
         num = float(np.nansum(np.where(m2, coc_h * area, 0.0)))
         den = float(np.nansum(np.where(m2, prod, 0.0)))
         glob_coc += num; glob_prod += den
+
+        # peat emission on COC's own footprint, per ha, per tonne and as a cell total
+        edir = out / "peat_emission"
+        save(emis_h, edir / "per_ha" / f"{sc}_peat_emission_perha_tco2_yr.tif")
+        save(emis_h * area, edir / "total" / f"{sc}_peat_emission_total_tco2_yr.tif")
+        save(per_t(emis_h), edir / "per_tonne" / f"{sc}_peat_emission_per_tonne_tco2_t.tif")
+        total_flux += np.where(m, emis_h * area, 0.0)
+        f_num = float(np.nansum(np.where(m2, emis_h * area, 0.0)))
+        glob_flux += f_num
 
         a_ok = np.isfinite(area)
         area_ha = float(np.nansum(area))
@@ -247,7 +291,9 @@ def run(out=None, verbose=True):
                      "area_ha": area_ha,
                      "area_costed_ha": area_costed_ha,
                      "pct_area_costed": (100 * area_costed_ha / area_ha) if area_ha > 0 else np.nan,
-                     "peat_area_costed_ha": peat_area_costed_ha})
+                     "peat_area_costed_ha": peat_area_costed_ha,
+                     "peat_emission_MtCO2_yr": float(np.nansum(emis_h * area) / 1e6),
+                     "peat_emission_per_tonne_tco2_t": (f_num / den) if den > 0 else np.nan})
 
     total[~valid] = np.nan                       # cells no crop reached are unknown, not zero
     save(total, out / "total_coc_tco2_yr.tif")
@@ -266,6 +312,12 @@ def run(out=None, verbose=True):
                "costed_area_Mha": round(tot_costed / 1e6, 3),
                "pct_area_costed": round(100 * tot_costed / tot_area, 3) if tot_area else np.nan,
                "peat_area_costed_Mha": round(tot_peat / 1e6, 3)}
+    assert worst_split < 1e-3, (f"COC + peat emission does not rebuild the blended per-ha cost "
+                                f"(max {worst_split:.2e} tCO2e/ha/yr)")
+    total_flux[~valid] = np.nan
+    save(total_flux, out / "peat_emission" / "total_peat_emission_tco2_yr.tif")
+    summary["peat_emission_GtCO2_yr"] = round(float(np.nansum(total_flux) / 1e9), 4)
+    summary["global_peat_emission_per_tonne_tco2_t"] = round(glob_flux / glob_prod, 4) if glob_prod else np.nan
     pd.DataFrame(rows).sort_values("coc_per_tonne_tco2_t", ascending=False) \
         .to_csv(out / "qc" / "coc_per_crop_summary.csv", index=False)
     pd.DataFrame([summary]).to_csv(out / "qc" / "coc_coverage.csv", index=False)
@@ -273,6 +325,8 @@ def run(out=None, verbose=True):
         {"created": _dt.datetime.now().isoformat(timespec="seconds"), "data_root": str(paths.DATA_ROOT),
          "inputs": INPUTS, "results": summary}, indent=2), encoding="utf-8")
     if verbose:
-        print(f"total {T_gt:.3f} GtCO2e/yr | {summary['valid_cells']:,} cells | "
-              f"{per_tonne:.3f} tCO2e/t | {tot_peat / 1e6:.2f} Mha costed as drained peat -> {out}")
+        print(f"COC {T_gt:.3f} + peat emission {summary['peat_emission_GtCO2_yr']:.3f} GtCO2e/yr | "
+              f"{summary['valid_cells']:,} cells | {per_tonne:.3f} + "
+              f"{summary['global_peat_emission_per_tonne_tco2_t']:.3f} tCO2e/t | "
+              f"{tot_peat / 1e6:.2f} Mha on drained peat -> {out}")
     return summary

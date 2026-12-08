@@ -2,15 +2,16 @@
 
 Global, gridded carbon opportunity cost (COC) of 46 crops on the MapSPAM 2020 5 arc-minute grid: the carbon
 the land would hold in its native state but loses under agriculture, annualized over 30 years. Method
-version 7.3. Code, method and documentation: https://github.com/wri/Carbon_opportunity_cost_GNW
+version 7.4. Code, method and documentation: https://github.com/wri/Carbon_opportunity_cost_GNW
 
-Headline: 17.46 GtCO2e/yr over 1,274 Mha of cropland; 1.88 tCO2e per tonne of crop production.
+Headline: 16.79 GtCO2e/yr of carbon opportunity cost over 1,274 Mha of cropland, 1.81 tCO2e per tonne of crop
+production; reported separately, 0.67 GtCO2e/yr of peat emission (0.07 tCO2e/t).
 
 ## Layout
 
 | Folder | Size | What it is |
 |---|---:|---|
-| `results/` | ~400 MB | Per crop: COC per hectare, per tonne and total (GeoTIFF); all-crop total; QC tables; crop × country and crop × region tables in the COC tool's format |
+| `results/` | ~440 MB | Per crop: COC per hectare, per tonne and total (GeoTIFF), and the same for peat emission under `peat_emission/`; all-crop totals; QC tables; crop × country (per tool item and per MapSPAM crop) and crop × region tables in the COC tool's format |
 | `harmonized/` | ~160 MB | Every input on the grid: what the calculation reads (`run_pipeline.py --from 09`) |
 | `raw/` | ~0.8 GB | The source datasets that may be redistributed, as used; GADM is not included (download it from https://gadm.org) |
 | `MANIFEST.csv` | | Every file with its size and SHA-256 |
@@ -35,5 +36,6 @@ responsibility for the analyses or interpretations of the data presented here.
 ## Limitations
 
 Read [docs/limitations.md](https://github.com/wri/Carbon_opportunity_cost_GNW/blob/main/docs/limitations.md)
-before use. In short: native soil carbon is inferred, not observed; the organic-soil cost is a lower bound;
+before use. In short: COC and peat emission are reported separately, to be added only where the accounting
+framework adds them; native soil carbon is inferred, not observed; peat emission is a lower bound;
 subsistence production is in scope; results exist only where every input exists (99.2% of crop area).
