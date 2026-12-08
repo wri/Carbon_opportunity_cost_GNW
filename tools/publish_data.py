@@ -14,7 +14,8 @@ A release is immutable: --upload refuses to run if anything already exists under
 Publish a correction as a new release (bump `release` in config.toml). --replace is the deliberate exception,
 for republishing a release under the same label: it reads the live MANIFEST.csv, uploads only the files whose
 SHA-256 differs or that are new, deletes the files the new manifest no longer lists, and writes the README and
-the manifest last. The bucket is versioned, so every replaced object stays recoverable as an older version.
+the manifest last. The bucket is not versioned: a replaced or deleted object is gone, so copy the release
+prefix somewhere else first if the old files must stay available.
 
 Left out: raw/gadm41/ (GADM may not be redistributed), logs, and partial downloads.
 Run verify.py first, so what goes up is what reproduces the release.
