@@ -1,7 +1,7 @@
 """
 Download the published data into the configured data root.
 
-    python fetch_data.py results                  # level 1: the results (~400 MB)
+    python fetch_data.py results                  # level 1: the results (~440 MB)
     python fetch_data.py harmonized               # level 2: every input on the grid (~160 MB); then run_pipeline.py --from 09
     python fetch_data.py raw                      # level 3: source datasets that may be redistributed (~0.8 GB)
     python fetch_data.py results harmonized --profile my-aws-profile

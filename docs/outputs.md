@@ -24,14 +24,18 @@ production as described below.
 
 | Path | Unit | What it is |
 |---|---|---|
-| `per_ha/<CROP>_coc_perha_tco2_yr.tif` | tCO2e / ha / yr | COC of one hectare of the crop in the cell (Equation 1, or 6 on drained peat). Defined wherever the inputs overlap, **whether or not the crop is grown there**, so outside the crop's footprint it is a counterfactual: what a hectare *would* cost |
-| `per_tonne/<CROP>_coc_per_tonne_tco2_t.tif` | tCO2e / t | COC per tonne of product (Equation 2); only where the crop has a positive yield |
+| `per_ha/<CROP>_coc_perha_tco2_yr.tif` | tCO2e / ha / yr | COC of one hectare of the crop in the cell (Equation 1, or 6a on drained peat). Defined wherever the inputs overlap, **whether or not the crop is grown there**, so outside the crop's footprint it is a counterfactual: what a hectare *would* cost |
+| `per_tonne/<CROP>_coc_per_tonne_tco2_t.tif` | tCO2e / t | COC per tonne of product (Equation 2): the cell's total COC over its production; only where the crop is grown and produces |
 | `total/<CROP>_coc_total_tco2_yr.tif` | tCO2e / yr | COC of all of the crop's physical area in the cell (Equation 3); only where the crop is grown |
 | `total_coc_tco2_yr.tif` | tCO2e / yr | Sum of `total/` over the 46 crops. Cells no crop reaches are NaN, not 0 |
+| `peat_emission/per_ha/<CROP>_peat_emission_perha_tco2_yr.tif` | tCO2e / ha / yr | Peat emission per hectare of the crop in the cell (Equation 6b): the drainage emissions of the cell's drained agricultural peat, as an average over the crop's hectares. Same footprint as `per_ha/`; 0 where the cell has no drained peat. **Not included in COC** |
+| `peat_emission/per_tonne/<CROP>_peat_emission_per_tonne_tco2_t.tif` | tCO2e / t | Peat emission per tonne of product, on the footprint of `per_tonne/` |
+| `peat_emission/total/<CROP>_peat_emission_total_tco2_yr.tif` | tCO2e / yr | Peat emission of all of the crop's physical area in the cell |
+| `peat_emission/total_peat_emission_tco2_yr.tif` | tCO2e / yr | Sum of `peat_emission/total/` over the 46 crops |
 | `qc/coc_per_crop_summary.csv` | | One row per crop: see below |
 | `qc/coc_coverage.csv` | | The global headline figures |
 | `national/COC_factors_by_country.xlsx` | | Crop × country and crop × region tables beside the COC tool's factors: see below |
-| `national/coc_by_crop_country.csv`, `coc_by_crop_region.csv` | | The workbook's two result sheets as CSV |
+| `national/coc_by_crop_country.csv`, `coc_by_spam_crop_country.csv`, `coc_by_crop_region.csv` | | The workbook's three result sheets as CSV |
 | `run.json` | | When the run was made, which layer fed which part of the model, and the headline results |
 
 `<CROP>` is the MapSPAM crop code (table at the end).
@@ -48,28 +52,40 @@ production as described below.
 | `n_valid_cells` | Cells with a total COC |
 | `area_ha`, `area_costed_ha`, `pct_area_costed` | Physical area, and the part of it where every input exists and a cost is computed |
 | `peat_area_costed_ha` | Costed area on drained agricultural organic soil (the organic-soil carve-out) |
+| `peat_emission_MtCO2_yr` | Global peat emission of the crop, reported apart from COC |
+| `peat_emission_per_tonne_tco2_t` | Production-weighted: total peat emission ÷ total production, over the same cells as `coc_per_tonne_tco2_t` |
+
+`qc/coc_coverage.csv` holds the headline figures, including `total_coc_GtCO2_yr` and `peat_emission_GtCO2_yr`
+side by side, and the production-weighted `global_coc_per_tonne_tco2_t` and
+`global_peat_emission_per_tonne_tco2_t`.
 
 ### `national/COC_factors_by_country.xlsx`
 
-Four sheets, all with the COC tool's own ten columns:
+Six sheets. The result sheets carry the COC tool's own ten columns, followed by four peat-emission columns:
 
 | Sheet | Rows |
 |---|---|
 | `COC_factors_by_geography` | The COC tool's own factors (Global, 10 regions, 4 override countries), for comparison |
-| `COC by crop-country` | Ours: one row per tool crop item × country (43 × 164 = 4,315 rows), plus `global_production_share` |
+| `COC by crop-country` | Ours: one row per tool crop item × country, plus `global_production_share` |
+| `COC by SPAM crop-country` | The same per MapSPAM crop (all 46), not merged onto the tool's items: arabica and robusta coffee, small and pearl millet, cotton and other fibre keep their own rows. `crop` is the MapSPAM name, followed at the end by `spam_code` and `tool_crop` (the tool item it maps to) |
 | `COC by crop-region` | Ours: Global + the 10 Table A-1 regions |
 | `COC aligned to tool rows` | Ours, on exactly the rows and in the order of the first sheet, so the two can be compared cell by cell |
+| `About COC and peat emission` | What COC and the peat-emission columns mean |
 
 | Column | Meaning |
 |---|---|
 | `crop` | COC tool item name. MapSPAM crops that map to the same item are combined: Coffee = arabica + robusta, Millet = small + pearl, Seed Cotton = cotton + other fibre. REST, RUBB and TOBA have no tool item and keep their MapSPAM name |
 | `geography` | Country (country sheet), or Global / region |
 | `native_plant_tC_ha`, `native_soil_tC_ha`, `ag_plant_tC_ha`, `ag_soil_tC_ha` | The four carbon stocks, physical-area-weighted, tC/ha |
-| `coc_per_ha_tC_ha` | The carbon-stock difference in **tC/ha, not annualized and not CO2** (the tool's convention). On drained peat it is the stock-*equivalent* of the flux-based cost, so there the four stock columns no longer add up to it |
-| `yield_t_per_ha_yr` | Total production ÷ total harvested area |
+| `coc_per_ha_tC_ha` | The carbon-stock difference in **tC/ha, not annualized and not CO2** (the tool's convention). On drained peat only the plant term counts (Equation 6a), so there the four stock columns no longer add up to it |
+| `yield_t_per_ha_yr` | Total production ÷ total physical area: yield per hectare of land |
 | `land_use_ha_per_t_yr` | 1 ÷ yield |
-| `coc_per_tonne_tCO2e` | Total annual COC ÷ total production, tCO2e/t, A = 30 years |
-| `global_production_share` | (country sheet only) the country's share of the crop's global production; sums to 1 per crop |
+| `coc_per_tonne_tCO2e` | Total annual COC ÷ total production, tCO2e/t, A = 30 years. Peat emission is not in it |
+| `global_production_share` | (country sheets only) the country's share of the crop's global production; sums to 1 per crop |
+| `coc_tCO2e_yr` | COC of all the crop's hectares, tCO2e/yr |
+| `peat_emission_tCO2e_yr` | Peat emission of all the crop's hectares, tCO2e/yr |
+| `peat_emission_per_ha_tCO2e_yr` | Peat emission averaged over all the crop's hectares |
+| `peat_emission_per_tonne_tCO2e` | Peat emission per tonne of product |
 
 Regions contain their override country (Brazil is part of South America, and so on), as in the tool.
 
@@ -100,54 +116,54 @@ America, 6 OCE Oceania, 7 RUS Russia, 8 SAM South America, 9 SAS South Asia, 10 
 Totals and per-tonne factors are v1.0.0 results. *Ag plant* is the source of agricultural plant carbon (see
 [method.md](method.md)); *A-9 column* is the Table A-9 column used for native soil.
 
-| Code | MapSPAM crop | COC tool item | A-9 column | Ag plant | Total COC (MtCO2e/yr) | tCO2e/t |
-|---|---|---|---|---|---:|---:|
-| `BANA` | Banana | Banana | perennial | Cao et al. | 92.4 | 0.78 |
-| `BARL` | Barley | Barley | annual | Cao et al. | 505.5 | 3.30 |
-| `BEAN` | Bean | Common beans | annual | Cao et al. | 413.4 | 15.47 |
-| `CASS` | Cassava | Cassava | annual | Cao et al. | 429.7 | 1.43 |
-| `CHIC` | Chickpea | Chickpeas | annual | Cao et al. | 131.0 | 8.73 |
-| `CITR` | Citrus | Orange | perennial | COC tool | 148.2 | 0.95 |
-| `CNUT` | Coconut | Coconut | perennial | COC tool | 231.7 | 3.88 |
-| `COCO` | Cocoa | Cocoa | perennial | COC tool | 180.6 | 32.47 |
-| `COFF` | Arabica Coffee | Coffee | perennial | COC tool | 117.7 | 19.86 |
-| `COTT` | Cotton | Seed Cotton | annual | Cao et al. | 276.7 | 3.63 |
-| `COWP` | Cowpea | Cow peas | annual | Cao et al. | 117.3 | 13.28 |
-| `GROU` | Groundnut | Peanut (pods) | annual | Cao et al. | 341.5 | 6.59 |
-| `LENT` | Lentil | Lentils | annual | Cao et al. | 49.5 | 8.37 |
-| `MAIZ` | Maize | Maize | annual | Cao et al. | 2,425.4 | 2.08 |
-| `MILL` | Small Millet | Millet | annual | Cao et al. | 54.2 | 6.68 |
-| `OCER` | Other Cereals | Other cereals | annual | Cao et al. | 344.2 | 5.21 |
-| `OFIB` | Other Fibre | Seed Cotton | annual | Cao et al. | 55.7 | 12.59 |
-| `OILP` | Oil palm | Oil palm | perennial | COC tool | 989.8 | 2.40 |
-| `ONIO` | Onion | Onion | annual | COC tool | 62.1 | 0.58 |
-| `OOIL` | Other Oil Crops | Other oil/prot field crops | annual | Cao et al. | 166.6 | 5.43 |
-| `OPUL` | Other Pulses | Peas | annual | Cao et al. | 173.7 | 6.72 |
-| `ORTS` | Other Roots | Other below-ground vegetables | annual | Cao et al. | 36.5 | 1.81 |
-| `PIGE` | Pigeon Pea | Pigeon peas | annual | Cao et al. | 67.6 | 13.66 |
-| `PLNT` | Plantain | Plantain | perennial | COC tool | 92.6 | 2.07 |
-| `PMIL` | Pearl Millet | Millet | annual | Cao et al. | 144.6 | 6.76 |
-| `POTA` | Potato | White potato | annual | Cao et al. | 253.5 | 0.69 |
-| `RAPE` | Rapeseed | Rapeseed | annual | Cao et al. | 451.0 | 6.26 |
-| `RCOF` | Robusta Coffee | Coffee | perennial | COC tool | 95.2 | 22.03 |
-| `REST` | Rest of Crops | — | annual | mean of all tool items | 299.1 | 8.36 |
-| `RICE` | Rice | Rice (unprocessed) | annual | Cao et al. | 2,076.6 | 2.73 |
-| `RUBB` | Rubber | — | perennial | IPCC 2019 | 309.0 | 22.14 |
-| `SESA` | Sesame | Sesame | annual | Cao et al. | 136.3 | 20.76 |
-| `SORG` | Sorghum | Sorghum | annual | Cao et al. | 304.5 | 5.18 |
-| `SOYB` | Soybean | Soybean | annual | Cao et al. | 1,630.9 | 4.61 |
-| `SUGB` | Sugarbeet | Sugarbeet | annual | Cao et al. | 62.1 | 0.23 |
-| `SUGC` | Sugarcane | Sugarcane | annual | Cao et al. | 440.4 | 0.24 |
-| `SUNF` | Sunflower | Sunflower | annual | Cao et al. | 267.5 | 4.89 |
-| `SWPO` | Sweet Potato | Sweet potato | annual | Cao et al. | 112.9 | 1.30 |
-| `TEAS` | Tea | Tea | perennial | COC tool | 95.1 | 3.51 |
-| `TEMF` | Temperate Fruit | Other temperate fruits | perennial | COC tool | 274.9 | 0.95 |
-| `TOBA` | Tobacco | — | annual | mean of all tool items | 51.3 | 8.52 |
-| `TOMA` | Tomato | Tomato | annual | COC tool | 53.0 | 0.29 |
-| `TROF` | Tropical Fruit | Other tropical fruits | perennial | COC tool | 261.0 | 0.96 |
-| `VEGE` | Other Vegetables | Other above-ground vegetables | annual | COC tool | 667.0 | 0.80 |
-| `WHEA` | Wheat | Wheat | annual | Cao et al. | 1,860.4 | 2.45 |
-| `YAMS` | Yams | Yams | annual | COC tool | 111.9 | 1.49 |
+| Code | MapSPAM crop | COC tool item | A-9 column | Ag plant | COC (MtCO2e/yr) | COC (tCO2e/t) | Peat emission (MtCO2e/yr) |
+|---|---|---|---|---|---:|---:|---:|
+| `BANA` | Banana | Banana | perennial | Cao et al. | 91.8 | 0.77 | 0.6 |
+| `BARL` | Barley | Barley | annual | Cao et al. | 463.9 | 3.03 | 41.6 |
+| `BEAN` | Bean | Common beans | annual | Cao et al. | 413.1 | 15.46 | 0.2 |
+| `CASS` | Cassava | Cassava | annual | Cao et al. | 428.6 | 1.42 | 1.1 |
+| `CHIC` | Chickpea | Chickpeas | annual | Cao et al. | 130.9 | 8.72 | 0.1 |
+| `CITR` | Citrus | Orange | perennial | COC tool | 146.5 | 0.94 | 1.7 |
+| `CNUT` | Coconut | Coconut | perennial | COC tool | 209.9 | 3.51 | 21.8 |
+| `COCO` | Cocoa | Cocoa | perennial | COC tool | 177.7 | 31.95 | 2.9 |
+| `COFF` | Arabica Coffee | Coffee | perennial | COC tool | 117.5 | 19.83 | 0.2 |
+| `COTT` | Cotton | Seed Cotton | annual | Cao et al. | 275.6 | 3.62 | 1.1 |
+| `COWP` | Cowpea | Cow peas | annual | Cao et al. | 117.3 | 13.28 | 0.0 |
+| `GROU` | Groundnut | Peanut (pods) | annual | Cao et al. | 340.9 | 6.58 | 0.6 |
+| `LENT` | Lentil | Lentils | annual | Cao et al. | 49.5 | 8.36 | 0.0 |
+| `MAIZ` | Maize | Maize | annual | Cao et al. | 2,399.2 | 2.06 | 26.2 |
+| `MILL` | Small Millet | Millet | annual | Cao et al. | 54.2 | 6.67 | 0.0 |
+| `OCER` | Other Cereals | Other cereals | annual | Cao et al. | 315.3 | 4.77 | 29.0 |
+| `OFIB` | Other Fibre | Seed Cotton | annual | Cao et al. | 55.5 | 12.55 | 0.2 |
+| `OILP` | Oil palm | Oil palm | perennial | COC tool | 652.2 | 1.58 | 337.6 |
+| `ONIO` | Onion | Onion | annual | COC tool | 61.6 | 0.58 | 0.6 |
+| `OOIL` | Other Oil Crops | Other oil/prot field crops | annual | Cao et al. | 165.6 | 5.39 | 1.1 |
+| `OPUL` | Other Pulses | Peas | annual | Cao et al. | 168.8 | 6.53 | 5.0 |
+| `ORTS` | Other Roots | Other below-ground vegetables | annual | Cao et al. | 36.2 | 1.79 | 0.2 |
+| `PIGE` | Pigeon Pea | Pigeon peas | annual | Cao et al. | 67.5 | 13.66 | 0.0 |
+| `PLNT` | Plantain | Plantain | perennial | COC tool | 92.5 | 2.07 | 0.1 |
+| `PMIL` | Pearl Millet | Millet | annual | Cao et al. | 144.3 | 6.75 | 0.3 |
+| `POTA` | Potato | White potato | annual | Cao et al. | 245.6 | 0.66 | 7.9 |
+| `RAPE` | Rapeseed | Rapeseed | annual | Cao et al. | 437.6 | 6.07 | 13.4 |
+| `RCOF` | Robusta Coffee | Coffee | perennial | COC tool | 93.6 | 21.64 | 1.7 |
+| `REST` | Rest of Crops | — | annual | mean of all tool items | 293.2 | 8.20 | 5.9 |
+| `RICE` | Rice | Rice (unprocessed) | annual | Cao et al. | 2,048.0 | 2.69 | 28.6 |
+| `RUBB` | Rubber | — | perennial | IPCC 2019 | 245.3 | 17.57 | 63.7 |
+| `SESA` | Sesame | Sesame | annual | Cao et al. | 136.3 | 20.76 | 0.0 |
+| `SORG` | Sorghum | Sorghum | annual | Cao et al. | 304.5 | 5.18 | 0.1 |
+| `SOYB` | Soybean | Soybean | annual | Cao et al. | 1,625.0 | 4.60 | 5.9 |
+| `SUGB` | Sugarbeet | Sugarbeet | annual | Cao et al. | 57.3 | 0.22 | 4.9 |
+| `SUGC` | Sugarcane | Sugarcane | annual | Cao et al. | 437.6 | 0.23 | 2.8 |
+| `SUNF` | Sunflower | Sunflower | annual | Cao et al. | 267.4 | 4.89 | 0.1 |
+| `SWPO` | Sweet Potato | Sweet potato | annual | Cao et al. | 112.7 | 1.30 | 0.2 |
+| `TEAS` | Tea | Tea | perennial | COC tool | 95.0 | 3.50 | 0.1 |
+| `TEMF` | Temperate Fruit | Other temperate fruits | perennial | COC tool | 273.2 | 0.95 | 1.7 |
+| `TOBA` | Tobacco | — | annual | mean of all tool items | 51.1 | 8.47 | 0.3 |
+| `TOMA` | Tomato | Tomato | annual | COC tool | 52.7 | 0.29 | 0.3 |
+| `TROF` | Tropical Fruit | Other tropical fruits | perennial | COC tool | 258.5 | 0.95 | 2.5 |
+| `VEGE` | Other Vegetables | Other above-ground vegetables | annual | COC tool | 663.6 | 0.80 | 3.4 |
+| `WHEA` | Wheat | Wheat | annual | Cao et al. | 1,804.6 | 2.37 | 55.8 |
+| `YAMS` | Yams | Yams | annual | COC tool | 111.8 | 1.49 | 0.0 |
 
 For the 29 crops marked *Cao et al.*, the COC tool's value is still used in any cell where Cao et al. have no
 value (see [limitations.md](limitations.md)).

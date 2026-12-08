@@ -1,6 +1,6 @@
 # Spatial carbon opportunity cost calculation method
 
-**Method version 7.3 — data release v1.0.0**
+**Method version 7.4 — data release v1.0.0**
 
 The carbon opportunity cost (COC) of a crop is the carbon that the land it occupies would hold in its
 native state, but loses under agriculture, expressed per year (Searchinger et al. 2018). WRI's COC
@@ -10,10 +10,13 @@ difference and the COC are calculated for each crop in each grid cell *before* a
 That makes it possible to map variation within countries and regions, and to summarize the same underlying
 results at different spatial scales.
 
-This document describes **version 7.3**, the final version of the spatial calculation developed in 2026, as
+This document describes **version 7.4**, the final version of the spatial calculation developed in 2026, as
 published in data release v1.0.0. Every carbon pool comes from a spatially explicit source rather than from
 a tabular factor distributed across a geography key, and organic (peat) soils are handled outside the
-carbon-stock framework. The definitions of COC, the carbon-loss approach, the carbon pools, the
+carbon-stock framework. Version 7.4 keeps the inputs and the cell-level calculation of version 7.3 and
+differs in what it reports: the carbon opportunity cost is the carbon-stock change alone, and the annual
+emissions from drained organic soils are reported beside it as a separate quantity, **peat emission**,
+which is not added to it. Version 7.3 reported the two as one combined factor. The definitions of COC, the carbon-loss approach, the carbon pools, the
 carbon-to-CO2 conversion and annualization follow the COC tool; results use a 30-year annualization period,
 which is a single constant in the code ([coc/constants.py](../coc/constants.py)). The method covers the 46
 primary crops in MapSPAM; livestock and processed products are not spatialized.
@@ -46,7 +49,7 @@ $$
 
 where $C^{np}$, $C^{ns}$, $C^{ap}$ and $C^{as}$ are native plant, native soil, agricultural plant and
 agricultural soil carbon (tC/ha), and $A$ = 30 years. The COC per tonne of product uses the cell's yield
-$Y_{p,i}$:
+per hectare of land, $Y_{p,i}$ (Equation 5):
 
 **Equation 2 | Carbon opportunity cost per tonne of product (tCO2e/t)**
 
@@ -65,15 +68,16 @@ $$
 The carbon-stock difference is kept as a signed value; negative differences are not set to zero. A negative
 value occurs where the agricultural plant and soil stocks exceed the native stock, a situation most often
 seen in arid regions, where irrigated agriculture can raise soil carbon above that of the native
-vegetation. In version 7.3 negative values are rare: 2.5 percent of costed cropland, and −37 MtCO2e/year
-against a global total of 17,462 MtCO2e/year.
+vegetation. In version 7.4 negative values are rare: 2.5 percent of costed cropland, and −37 MtCO2e/year
+against a global carbon opportunity cost of 16,791 MtCO2e/year.
 
 ## Data sources
 
 ### How the sources were selected
 
-Sixteen versions of the spatial calculation were built and compared during development, version 7.3
-being the last (see [version_history.md](version_history.md)). Each changed **one** input from its parent, so the difference
+Sixteen versions of the spatial calculation were built and compared during development, version 7.3 being
+the last to change an input; version 7.4 reports its result differently (see
+[version_history.md](version_history.md)). Each changed **one** input from its parent, so the difference
 between adjacent versions is attributable to that input alone. Five principles emerged from those
 comparisons, and they determine the sources in Table 1.
 
@@ -85,7 +89,7 @@ intermediate versions of this work differ by about 1.8× (833 against 466 Gt C o
 Differencing across that offset measures the offset, not land-use change. Where native soil carbon came from
 one product and agricultural soil carbon from another, the soil term went negative over roughly a fifth of
 global cropland, and on drained organic soils it reached −136 tC/ha: a carbon *credit* precisely where the
-opportunity cost should be largest. Version 7.3 therefore derives both soil stocks from a single measured
+opportunity cost should be largest. Version 7.4 therefore derives both soil stocks from a single measured
 layer, which removes the level offset by construction.
 
 **2. Prefer a measured, cell-varying source, but only at a resolution the grid can carry.** Where a
@@ -112,7 +116,7 @@ framework entirely rather than being patched inside it.
 with a machine-readable record of which source fed which pool (`results/run.json`), so any number can be
 traced to its inputs and any single choice can be reversed and re-run.
 
-**Table 1 | Data sources, version 7.3**
+**Table 1 | Data sources, version 7.4 (unchanged from version 7.3)**
 
 | Input | Source | Why this source |
 |---|---|---|
@@ -147,20 +151,21 @@ $$
 PA_{p,i}=PA_{p,i,A}\;\left(=PA_{p,i,I}+PA_{p,i,H}+PA_{p,i,L}+PA_{p,i,S}\right)
 $$
 
-MapSPAM reports yield as production per unit of harvested area, so the all-system yield is the combined
-production divided by the combined harvested area, i.e. the harvested-area-weighted mean of the system
-yields:
+MapSPAM reports yield as production per unit of harvested area, so production is harvested area times that
+yield. COC is a cost of occupying land, so the yield that converts it to a cost per tonne is production per
+hectare of *land*, the COC tool's own requirement:
 
-**Equation 5 | Crop yield (t/ha/year) in a grid cell**
+**Equation 5 | Crop yield per hectare of land (t/ha/year) in a grid cell**
 
 $$
-Y_{p,i}=\frac{P_{p,i}}{H_{p,i}}=\frac{\sum_{k\in\{I,H,L,S\}}Y_{p,i,k}\,H_{p,i,k}}{\sum_{k\in\{I,H,L,S\}}H_{p,i,k}},
-\qquad P_{p,i}=Y_{p,i,A}\times H_{p,i,A}
+Y_{p,i}=\frac{P_{p,i}}{PA_{p,i}},\qquad P_{p,i}=Y^{harv}_{p,i,A}\times H_{p,i,A}
 $$
 
-where *H* is harvested area and *P* production. Yields are converted from kg/ha to t/ha. Physical area, the
-land the crop occupies, scales COC per hectare to a cell total (Equation 3); harvested area, which also
-counts repeat harvests on the same land, is the weight for yield.
+where $Y^{harv}$ is MapSPAM's yield per harvested hectare, *H* is harvested area and *P* production. Yields
+are converted from kg/ha to t/ha. Harvested area counts every harvest, so where land is cropped more than
+once a year it exceeds physical area. Dividing by the yield per harvested hectare would charge every harvest a
+full hectare of land and overstate the cost per tonne by that cropping intensity (rice 1.55 times, wheat 1.16
+times). With Equation 5, COC per tonne in a cell equals its total COC (Equation 3) divided by its production.
 
 *Public versus internal release.* The development runs summed the four system layers of MapSPAM's internal
 release. The public release ships only the all-system (`_A`), irrigated and rainfed layers, so v1.0.0 reads
@@ -198,7 +203,7 @@ drained organic soils. The second satisfies Principle 1 but leaves almost nothin
 against itself collapses the soil term from 36.0 to 8.8 tC/ha (area-weighted over cropland), so the sign
 error is repaired but the soil pool stops carrying information.
 
-Version 7.3 uses the third. Table A-9 gives the *fraction* $f$ of native soil carbon lost on conversion to
+Version 7.4 uses the third. Table A-9 gives the *fraction* $f$ of native soil carbon lost on conversion to
 agriculture, by native biome and agricultural land-use type. The tool applies it forwards, from native to
 agricultural. Reversed, it takes the measured present-day stock as given and infers the native one:
 
@@ -222,7 +227,7 @@ stock.
 
 **What this choice gives up.** Native soil carbon stops being an observation: it is present-day soil carbon
 times a biome constant, so the soil term carries an assumption of proportional loss, not independent
-evidence about the native state. This is the largest single concession in version 7.3. It was accepted
+evidence about the native state. This is the largest single concession in version 7.4. It was accepted
 because the alternatives are worse in ways that are harder to bound: a wrong sign on drained peat, or no
 soil term at all.
 
@@ -268,22 +273,49 @@ native-soil construction represents peat; the two sides of the subtraction then 
 and cropland on drained peat earns a carbon credit. Suppressing the soil term on the peat fraction is not
 enough: the pool has to be repriced, not zeroed.
 
-For the drained organic share $f_i$ of a cell's cropland, the soil stock difference is therefore **replaced**
-by the drainage flux, while the plant term is kept, since clearing a peat swamp forest still forgoes its
-biomass:
+For the drained organic share $f_i$ of a cell's cropland, the soil stock difference is therefore **dropped**
+from the carbon opportunity cost and priced instead by the drainage flux, reported as peat emission. The plant
+term is kept in the carbon opportunity cost, since clearing a peat swamp forest still forgoes its biomass:
 
-**Equation 6 | Carbon opportunity cost per hectare (tCO2e/ha/year) with the organic-soil carve-out**
+**Equation 6a | Carbon opportunity cost per hectare (tCO2e/ha/year) with the organic-soil carve-out**
 
 $$
 COC_{h,p,i}=(1-f_i)\,\frac{44/12}{A}\,\Delta C_{p,i}
-\;+\;f_i\left[\frac{44/12}{A}\left(C^{np}_{i}-C^{ap}_{p,i}\right)+EF_i\right]
+\;+\;f_i\,\frac{44/12}{A}\left(C^{np}_{i}-C^{ap}_{p,i}\right)
+$$
+
+**Equation 6b | Peat emission per hectare (tCO2e/ha/year)**
+
+$$
+PE_{h,p,i}=f_i\,EF_i
 $$
 
 where $EF_i$ is the cell's drainage emission factor in tCO2e/ha/year (on-site CO2 plus N2O, from the
 WRI/GFW model). It is already expressed as CO2 equivalent and is already annual, so it takes neither the
-44/12 conversion nor the division by $A$. Because the soil pair is dropped rather than kept alongside the flux, the same
-carbon is never counted twice; on the cells where every cropped hectare is drained peat, the result equals
-the plant term plus the emission factor exactly, for every crop.
+44/12 conversion nor the division by $A$. Because the soil pair is dropped from the carbon opportunity cost
+rather than kept alongside the emission, the same carbon is never counted twice; on the cells where every
+cropped hectare is drained peat, the carbon opportunity cost equals the plant term and peat emission equals
+the emission factor, exactly, for every crop.
+
+**The two are reported separately and not added.** They are different kinds of quantity. The carbon
+opportunity cost is carbon the land no longer holds, spread over $A$ years by convention. Peat emission recurs
+every year the soil stays drained, and no amortization period applies to it. Accounting frameworks do not all
+treat the two alike, so each is reported on its own line. Both are per hectare of the crop in the cell,
+already weighted by the drained share $f_i$, so each is divided by yield or multiplied by physical area in the
+same way (Equations 2 and 3). Only Equation 6a depends on $A$.
+
+The plant term of the drained hectares sits in the carbon opportunity cost, not in peat emission: forgone
+biomass is a stock change wherever it occurs, and keeping it there leaves peat emission as drainage emissions
+and nothing else. The carbon opportunity cost is therefore not "the COC of non-peat land". Because $f_i$ is a
+share and not a location, both are averages over the crop's hectares in the cell. For a field known to be on
+mineral soil, the carbon opportunity cost is Equation 1 and there is no peat emission; for a field known to be
+on drained peat, it is the plant-only term and peat emission is $EF_i$.
+
+*Using the two together.* To change the amortization period to $A'$ years, multiply the carbon opportunity
+cost by 30/$A'$ and leave peat emission as it is; rescaling their sum would also rescale peat emission. Where
+a framework counts both, add them only in the same unit (per hectare with per hectare, per tonne with per
+tonne), after any change of period. Where peat drainage emissions are already counted elsewhere in an
+inventory, use the carbon opportunity cost alone.
 
 **Why the WRI/GFW model supplies both the extent and the price.** A first treatment crossed a global
 peatland map (PEATMAP) with a single flat IPCC drainage factor. It fixes the sign, but the peat map says where
@@ -322,14 +354,16 @@ because of that, and rebuilt on 2016–2020 after the correction (+0.002 GtCO2e/
 
 All calculations are carried out on the grid cells defined by MapSPAM. For each cell, the method computes the
 native and agricultural carbon stocks, the stock difference, the organic-soil adjustment where it applies,
-COC per hectare and COC per tonne. For each crop it writes three GeoTIFFs: COC per hectare, COC per tonne and
-total annual COC. A crop's result is valid only where the crop occurs and every input is available; a
-per-tonne result also needs a positive yield.
+and COC and peat emission per hectare and per tonne. For each crop it writes three GeoTIFFs of COC (per
+hectare, per tonne and total annual) and the same three of peat emission, on the same footprint. A crop's
+result is valid only where the crop occurs and every input is available; a per-tonne result also needs a
+positive production.
 
 Results are aggregated only after the cell-level calculation. When aggregating to a coarser geography, such
 as a country, cell totals are summed and divided by the summed physical area or production, never by
 averaging cell values: carbon stocks and COC per hectare are physical-area-weighted; yield is total
-production over total harvested area; and COC per tonne is total annual COC over total production. These
+production over total physical area; and COC per tonne is total annual COC over total production, with peat
+emission aggregated in the same way. These
 rules preserve what each input represents and avoid treating equal-angle grid cells as if they held equal
 areas of cropland ([coc/national.py](../coc/national.py)).
 
@@ -343,11 +377,17 @@ rather than falling outside the key.
 The national and regional tables are in the COC tool's own column format, beside the tool's factors, so the
 two can be compared row by row: 43 tool crop items across 164 countries and 11 regions (Global and the 10
 Table A-1 regions). The carbon-stock difference rebuilt during aggregation agrees with the per-hectare rasters
-to within 10⁻² tC/ha (asserted), and the national tables recover 17.453 of the global 17.462 GtCO2e/year,
-**99.95 percent**, the shortfall being cropland the calculation costs but no country polygon covers. One
-identity the tool satisfies does not hold here, and should not be expected to: on cells carrying drained
-organic soil, the four stock columns stay at their mineral values while the total carries the drainage flux,
-so the columns no longer add up to the total.
+to within 10⁻² tC/ha (asserted), and the national tables recover 16.783 of the global 16.791 GtCO2e/year of
+carbon opportunity cost, **99.95 percent**, and 0.670 of 0.671 of peat emission (99.8 percent), the shortfall
+being cropland the calculation costs but no country polygon covers. One identity the tool satisfies does not
+hold here, and should not be expected to: the four stock columns are averages over all of a crop's hectares,
+while on drained-peat hectares the carbon opportunity cost counts plant carbon only, so the columns no longer
+add up to it.
+
+The tool's format has no column for an annual emission, so peat emission follows the tool's columns on the
+same rows: the carbon opportunity cost and peat emission as annual totals, and peat emission per hectare and
+per tonne. The tool's own COC columns carry the carbon opportunity cost alone. A second country table gives
+the same columns for each of the 46 MapSPAM crops, without merging the crops that share a tool item.
 
 ## Results (v1.0.0)
 
@@ -355,8 +395,11 @@ so the columns no longer add up to the total.
 
 | Quantity | Value |
 |---|---:|
-| Total annualized carbon opportunity cost | 17.46 GtCO2e/year |
-| Global mean COC per tonne of product | 1.88 tCO2e/tonne |
+| Carbon opportunity cost (Equation 6a) | 16.79 GtCO2e/year |
+| — of which plant carbon forgone on drained-peat hectares | 0.30 GtCO2e/year |
+| Peat emission (Equation 6b), reported separately | 0.67 GtCO2e/year |
+| Global mean COC per tonne of product | 1.81 tCO2e/tonne |
+| Global mean peat emission per tonne of product | 0.07 tCO2e/tonne |
 | Production covered | 9.29 Gt/year |
 | Crop physical area in scope | 1,274.4 Mha |
 | Physical area actually costed | 1,264.7 Mha (99.2 percent) |
@@ -367,37 +410,44 @@ so the columns no longer add up to the total.
 Coverage is close to complete: 99.2 percent of the crop area in scope receives a cost, so the global total is
 not set by which cells drop out.
 
-**Table 3 | The ten crops with the largest total carbon opportunity cost**
+**Table 3 | The ten crops with the largest carbon opportunity cost**
 
-| Crop | Total COC (MtCO2e/year) | COC per tonne (tCO2e/t) | Physical area (Mha) | Area costed as peat (Mha) |
-|---|---:|---:|---:|---:|
-| Maize | 2,425 | 2.08 | 176.5 | 0.55 |
-| Rice | 2,077 | 2.73 | 109.5 | 0.61 |
-| Wheat | 1,860 | 2.45 | 194.4 | 1.61 |
-| Soybean | 1,631 | 4.61 | 119.5 | 0.11 |
-| Oil palm | 990 | 2.40 | 27.4 | 7.33 |
-| Other vegetables | 667 | 0.80 | 39.0 | 0.09 |
-| Barley | 505 | 3.30 | 50.1 | 1.20 |
-| Rapeseed | 451 | 6.26 | 35.7 | 0.39 |
-| Sugarcane | 440 | 0.24 | 26.1 | 0.05 |
-| Cassava | 430 | 1.43 | 22.0 | 0.02 |
+| Crop | COC (MtCO2e/year) | COC per tonne (tCO2e/t) | Peat emission (MtCO2e/year) | Physical area (Mha) | Area on drained peat (Mha) |
+|---|---:|---:|---:|---:|---:|
+| Maize | 2,399 | 2.06 | 26 | 176.5 | 0.55 |
+| Rice | 2,048 | 2.69 | 29 | 109.5 | 0.61 |
+| Wheat | 1,805 | 2.37 | 56 | 194.4 | 1.61 |
+| Soybean | 1,625 | 4.60 | 6 | 119.5 | 0.11 |
+| Other vegetables | 664 | 0.80 | 3 | 39.0 | 0.09 |
+| Oil palm | 652 | 1.58 | 338 | 27.4 | 7.33 |
+| Barley | 464 | 3.03 | 42 | 50.1 | 1.20 |
+| Rapeseed | 438 | 6.07 | 13 | 35.7 | 0.39 |
+| Sugarcane | 438 | 0.23 | 3 | 26.1 | 0.05 |
+| Cassava | 429 | 1.42 | 1 | 22.0 | 0.02 |
 
-Per-tonne factors span two orders of magnitude across the 46 crops, from 0.23 tCO2e/t for sugarbeet and 0.24
-for sugarcane to 32.5 for cocoa, 22.1 for rubber and 22.0 for robusta coffee. The ordering is driven by yield
+Per-tonne factors span two orders of magnitude across the 46 crops, from 0.22 tCO2e/t for sugarbeet and 0.23
+for sugarcane to 31.9 for cocoa, 21.6 for robusta coffee and 20.8 for sesame. The ordering is driven by yield
 as much as by carbon: the high-factor crops are low-yielding perennials grown in high-carbon landscapes, the
 low-factor crops high-tonnage annuals.
 
-**Where the organic-soil treatment acts.** Against the same calculation without the carve-out (version 7.2),
-it adds 0.56 GtCO2e/year, 3.3 percent of the global total, over 15.7 Mha. It is highly concentrated: oil palm
-alone accounts for 7.3 Mha and about +280 MtCO2e/year, almost all of it in Indonesia and Malaysia, followed by
-rubber, and then by the boreal and temperate cereals that a single flat tropical factor would have
-over-priced.
+**Where the organic-soil treatment acts.** On the 15.7 Mha of drained hectares, the carve-out withholds 0.11
+GtCO2e/year of soil stock difference from the carbon opportunity cost (16.79 GtCO2e/year against version 7.2's
+16.90) and reports 0.67 GtCO2e/year of peat emission in its place. Of the carbon opportunity cost, 0.30
+GtCO2e/year is plant carbon forgone on the drained hectares themselves. The treatment is highly concentrated:
+oil palm alone holds 7.3 Mha of the drained hectares and half of all peat emission, almost all of it in
+Indonesia and Malaysia, followed by rubber, and then by the boreal and temperate cereals (wheat, barley, other
+cereals) that a single flat tropical factor would have over-priced. Peat emission is 4 percent of the carbon
+opportunity cost globally, but half as large as it for oil palm (338 against 652 MtCO2e/year) and a quarter
+for rubber (64 against 245).
 
 ## Appendix | Illustrative maps
 
 The maps use **soybean** as the example crop, at the native 5 arc-minute resolution. They were rendered in
-the development repository, whose name for this version (`v7_3_gfw_peat_ihls`) appears in their titles, from
-the internal-MapSPAM build; at map scale they are indistinguishable from v1.0.0. Soybean carries only about
+the development repository for version 7.3, whose name (`v7_3_gfw_peat_ihls`) appears in their titles, from
+the internal-MapSPAM build. The input maps (A-1 to A-4, A-7) are unchanged in version 7.4. The COC maps
+(A-5, A-6) show version 7.3's combined per-hectare cost, which differs from version 7.4's carbon opportunity
+cost only on drained peat, where it also carries the peat emission; for soybean, with 0.11 Mha of drained
+peat, the two are indistinguishable at map scale. Soybean carries only about
 0.11 Mha of drained organic soil, so these maps show little of the organic-soil treatment, which lives in oil
 palm. Land with no value is drawn light grey, so missing data is never read as zero.
 
@@ -468,7 +518,7 @@ while India's per-tonne factor is high because its yields are low.
 
 ![Drained agricultural organic soil fraction, global](images/07_peat_drained_agricultural_fraction_global.png)
 
-The extent layer behind Equation 6, on a logarithmic scale because the fractions span three orders of
+The extent layer behind Equations 6a and 6b, on a logarithmic scale because the fractions span three orders of
 magnitude. This is the share of the *cell*; the calculation re-expresses it as a share of the cell's crop
 area before use.
 

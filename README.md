@@ -3,9 +3,10 @@
 Global, gridded **carbon opportunity cost (COC)** of 46 crops: the carbon that land would hold in its native
 state but loses under agriculture, annualized over 30 years. Computed cell by cell on the MapSPAM
 5 arc-minute grid (~9 km at the equator), rather than from the regional averages of WRI's COC calculation
-tool. Release **v1.0.0** (method version 7.3).
+tool. Release **v1.0.0** (method version 7.4).
 
-Headline: **17.46 GtCO2e/yr** over 1,274 Mha of cropland, **1.88 tCO2e per tonne** of crop production.
+Headline: **16.79 GtCO2e/yr** of carbon opportunity cost over 1,274 Mha of cropland, **1.81 tCO2e per
+tonne** of crop production; and, reported separately, **0.67 GtCO2e/yr** of peat emission (0.07 tCO2e/t).
 
 | Document | |
 |---|---|
@@ -13,11 +14,11 @@ Headline: **17.46 GtCO2e/yr** over 1,274 Mha of cropland, **1.88 tCO2e per tonne
 | [docs/limitations.md](docs/limitations.md) | What to keep in mind before using the numbers |
 | [docs/outputs.md](docs/outputs.md) | Every output file and column, and the 46 crops |
 | [docs/data_sources.md](docs/data_sources.md) | Every input dataset, how it is processed, and its terms |
-| [docs/version_history.md](docs/version_history.md) | The sixteen development versions and why 7.3 |
+| [docs/version_history.md](docs/version_history.md) | The development versions and why 7.4 |
 
 ## What it produces
 
-For each crop, three rasters (GeoTIFF, EPSG:4326, 4,320 × 2,160, NaN = no value):
+For each crop, three rasters of COC (GeoTIFF, EPSG:4326, 4,320 × 2,160, NaN = no value):
 
 | File | Unit | Meaning |
 |---|---|---|
@@ -25,8 +26,10 @@ For each crop, three rasters (GeoTIFF, EPSG:4326, 4,320 × 2,160, NaN = no value
 | `per_tonne/<CROP>_coc_per_tonne_tco2_t.tif` | tCO2e / t | cost per tonne of product |
 | `total/<CROP>_coc_total_tco2_yr.tif` | tCO2e / yr | cost of all of the crop's area in the cell |
 
-plus `total_coc_tco2_yr.tif` (all crops), `national/COC_factors_by_country.xlsx` (crop × country and crop ×
-region, in the COC tool's own table format, beside the tool's factors) and QC tables.
+and the same three for **peat emission** under `peat_emission/`, reported apart from COC and not included in it.
+Plus `total_coc_tco2_yr.tif` and `peat_emission/total_peat_emission_tco2_yr.tif` (all crops),
+`national/COC_factors_by_country.xlsx` (crop × country, per tool item and per MapSPAM crop, and crop × region,
+in the COC tool's own table format, beside the tool's factors) and QC tables.
 
 ## The model
 
@@ -34,11 +37,13 @@ Per crop and grid cell, with A = 30 years:
 
     dC   = (native plant + native soil) - (agricultural plant + agricultural soil)     [tC/ha]
     COCh = (44/12) x dC / A                                                             [tCO2e/ha/yr]
-    COCt = COCh / yield                                                                 [tCO2e/t]
+    COCt = COCh x physical area / production                                            [tCO2e/t]
 
-On drained agricultural organic (peat) soil the soil stock difference is replaced by the annual drainage
-emission (on-site CO2 + N2O), keeping the plant term. See [docs/method.md](docs/method.md) and
-[coc/engine.py](coc/engine.py).
+On drained agricultural organic (peat) soil the soil stock difference is dropped from COC, keeping the plant
+term, and the annual drainage emission (on-site CO2 + N2O) is reported separately as **peat emission**. The
+two are different kinds of quantity (an amortized stock change and a recurring emission); add them only
+where the accounting framework in use does.
+See [docs/method.md](docs/method.md) and [coc/engine.py](coc/engine.py).
 
 | Pool | Source |
 |---|---|
@@ -57,7 +62,7 @@ file and its SHA-256 and a data card (`README.md`). Access currently needs AWS c
 
 ```
 <data_root>/
-  results/        outputs                                     ~400 MB
+  results/        outputs                                     ~440 MB
   harmonized/     every input on the grid (steps 09-10 read only this)   ~160 MB
   raw/            source datasets as used, except GADM          ~0.8 GB
 ```

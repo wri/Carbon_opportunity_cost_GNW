@@ -28,9 +28,10 @@ from coc import paths
 
 MANIFEST = paths.REFERENCE / f"{paths.RELEASE}_manifest.csv"
 # what the manifest covers: every raster, plus the tables a user reads. Timestamped files (run.json,
-# the .xlsx workbook) are left out; the workbook's two result sheets are covered by their CSV twins.
+# the .xlsx workbook) are left out; the workbook's result sheets are covered by their CSV twins.
 TABLES = ["results/qc/coc_per_crop_summary.csv", "results/qc/coc_coverage.csv",
-          "results/national/coc_by_crop_country.csv", "results/national/coc_by_crop_region.csv"]
+          "results/national/coc_by_crop_country.csv", "results/national/coc_by_spam_crop_country.csv",
+          "results/national/coc_by_crop_region.csv"]
 CRLF, LF = bytes([13, 10]), bytes([10])
 
 

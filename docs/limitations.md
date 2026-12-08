@@ -25,17 +25,21 @@ Carving the drained organic hectares out of the stock difference does not de-con
 the rest of the cell, so the mineral part of a mixed cell is still costed against a soil value peat has
 raised. The signal is measurable: averaged over cropped cells, soil carbon is about 66 tC/ha where the cell
 holds no drained agricultural peat, 114 where it holds some, and 146 where more than half the cropped area
-is peat. Exposure is about 236 MtCO2e/year, 1.4 percent of the global total, over the 53.6 Mha of mineral
-cropland sharing a cell with drained agricultural peat; the true error is some fraction of that. Correcting
-it needs the cell's *total* organic fraction, drained and undrained.
+is peat. Exposure is about 236 MtCO2e/year, 1.4 percent of the global COC, over the 53.6 Mha of mineral
+cropland sharing a cell with drained agricultural peat; the true error is some fraction of that. The effect
+sits entirely in COC; peat emission is unaffected. So although peat is reported separately, COC still carries
+this residue of peat carbon through the soil average. Correcting it needs the cell's *total* organic
+fraction, drained and undrained.
 
-## The organic-soil cost is a lower bound
+## Peat emission is a lower bound
 
 Off-site dissolved-organic-carbon CO2, methane and fire are published by the WRI/GFW model and all excluded;
 off-site emissions alone would add roughly 1–3 tCO2e/ha/year on drained hectares. The model uses the IPCC
 oil-palm emission factor, 40.9 tCO2e/ha/year, where the published COC tool documentation uses Conchedda and
 Tubiello's 78.2, a factor of about 1.9 on the crop that dominates tropical peat. Drained organic soil under
-grassland (about 4.7 Mha) is not costed, because the method has no pasture.
+grassland (about 4.7 Mha) is not costed, because the method has no pasture. Peat emission is on-site CO2
+plus N2O expressed together as CO2 equivalent; a framework that counts soil N2O under a different heading
+would need the two gases separately, which this release does not provide.
 
 ## Subsistence production is in scope
 
